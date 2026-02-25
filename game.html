@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flappy Bird Responsive</title>
+
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:manipulation;
+}
+
+body{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+  background:#70c5ce;
+  overflow:hidden;
+  font-family:Arial, sans-serif;
+}
+
+/* Responsive Game Container */
+#game{
+  width:min(90vw, 400px);
+  height:min(90vh, 600px);
+  background:#87CEEB;
+  position:relative;
+  overflow:hidden;
+  border:4px solid black;
+}
+
+/* Bird */
+#bird{
+  position:absolute;
+  width:8%;
+  left:20%;
+  top:40%;
+  transition:transform 0.1s;
+  z-index:2;
+}
+
+/* Pipes */
+.pipe{
+  width:15%;
+  background:yellow;
+  position:absolute;
+  z-index:1;
+  overflow:visible;
+}
+
+/* Pipe Edge */
+.pipeEdge{
+  position:absolute;
+  width:100%;
+  height:auto;
+}
+
+/* Score */
+#score{
+  position:absolute;
+  top:3%;
+  width:100%;
+  text-align:center;
+  font-size:6vw;
+  font-weight:bold;
+  color:white;
+  display:none;
+  z-index:3;
+}
+
+/* Overlay Screens */
+.screen{
+  position:absolute;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.7);
+  color:white;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  text-align:center;
+  z-index:10;
+  padding:20px;
+}
+
+#gameOverVideo{
+  width:60%;
+  margin:15px 0;
+  border-radius:10px;
+}
+
+button{
+  padding:12px 20px;
+  font-size:18px;
+  margin-top:15px;
+  cursor:pointer;
+  border:none;
+  border-radius:6px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+
+  <img src="sathvik.jpeg" id="bird">
+  <div id="score">0</div>
+
+  <div id="startScreen" class="screen">
+    <h1>Flappy Bird</h1>
+    <p>Tap or Press SPACE to Fly</p>
+    <button onclick="startGame()">START</button>
+  </div>
+
+  <div id="gameOverScreen" class="screen" style="display:none;">
+    <h1>Game Over</h1>
+
+    <video id="gameOverVideo" loop muted>
+      <source src="sathvikkk.mp4" type="video/mp4">
+    </video>
+
+    <p id="finalScore"></p>
+    <p id="bestScore"></p>
+    <button onclick="restartGame()">RESTART</button>
+  </div>
+
+</div>
+
+<script>
+const bird = document.getElementById("bird");
+const game = document.getElementById("game");
+const scoreDisplay = document.getElementById("score");
+const startScreen = document.getElementById("startScreen");
+const gameOverScreen = document.getElementById("gameOverScreen");
+const finalScore = document.getElementById("finalScore");
+const bestScoreText = document.getElementById("bestScore");
+const gameOverVideo = document.getElementById("gameOverVideo");
+
+let birdY, velocity;
+let gravity = 0.6;
+let gameRunning = false;
+let pipes = [];
+let score, bestScore = localStorage.getItem("bestScore") || 0;
+let gameInterval = null;
+let pipeInterval = null;
+
+/* Controls (Keyboard + Touch) */
+document.addEventListener("keydown", e=>{
+  if(e.code==="Space" && gameRunning){
+    velocity = -10;
+  }
+});
+
+game.addEventListener("touchstart", ()=>{
+  if(gameRunning){
+    velocity = -10;
+  }
+});
+
+game.addEventListener("mousedown", ()=>{
+  if(gameRunning){
+    velocity = -10;
+  }
+});
+
+/* Start */
+function startGame(){
+  resetGame();
+  startScreen.style.display="none";
+  gameOverScreen.style.display="none";
+  scoreDisplay.style.display="block";
+  gameRunning = true;
+
+  gameInterval = setInterval(updateGame,20);
+  pipeInterval = setInterval(createPipe,2000);
+}
+
+/* Reset */
+function resetGame(){
+  birdY = game.clientHeight * 0.4;
+  velocity = 0;
+  score = 0;
+
+  pipes.forEach(p=>{
+    p.top.remove();
+    p.bottom.remove();
+  });
+  pipes = [];
+
+  bird.style.top = birdY + "px";
+  bird.style.transform = "rotate(0deg)";
+  scoreDisplay.innerText = score;
+
+  clearInterval(gameInterval);
+  clearInterval(pipeInterval);
+
+  gameOverVideo.pause();
+  gameOverVideo.currentTime = 0;
+}
+
+/* Game Loop */
+function updateGame(){
+  velocity += gravity;
+  birdY += velocity;
+  bird.style.top = birdY + "px";
+  bird.style.transform = "rotate(" + velocity * 3 + "deg)";
+
+  if(birdY > game.clientHeight - 30 || birdY < 0){
+    endGame();
+    return;
+  }
+
+  const birdRect = bird.getBoundingClientRect();
+
+  pipes.forEach(pipe=>{
+    pipe.x -= 3;
+    pipe.top.style.left = pipe.x + "px";
+    pipe.bottom.style.left = pipe.x + "px";
+
+    const topRect = pipe.top.getBoundingClientRect();
+    const bottomRect = pipe.bottom.getBoundingClientRect();
+
+    if(
+      birdRect.right > topRect.left &&
+      birdRect.left < topRect.right &&
+      (birdRect.top < topRect.bottom || birdRect.bottom > bottomRect.top)
+    ){
+      endGame();
+    }
+
+    if(!pipe.passed && birdRect.left > topRect.right){
+      pipe.passed = true;
+      score++;
+      scoreDisplay.innerText = score;
+    }
+  });
+}
+
+/* Create Pipes */
+function createPipe(){
+  if(!gameRunning) return;
+
+  let gameHeight = game.clientHeight;
+  let pipeWidth = game.clientWidth * 0.15;
+  let height = Math.random() * (gameHeight * 0.5) + 50;
+  let gap = gameHeight * 0.25;
+  let x = game.clientWidth;
+
+  let topPipe = document.createElement("div");
+  topPipe.className = "pipe";
+  topPipe.style.height = height + "px";
+  topPipe.style.top = "0";
+  topPipe.style.left = x + "px";
+
+  let topEdge = document.createElement("img");
+  topEdge.src = "aki.jpeg";
+  topEdge.className = "pipeEdge";
+  topEdge.style.bottom = "0";
+  topPipe.appendChild(topEdge);
+
+  let bottomPipe = document.createElement("div");
+  bottomPipe.className = "pipe";
+  bottomPipe.style.height = (gameHeight - height - gap) + "px";
+  bottomPipe.style.top = (height + gap) + "px";
+  bottomPipe.style.left = x + "px";
+
+  let bottomEdge = document.createElement("img");
+  bottomEdge.src = "aki.jpeg";
+  bottomEdge.className = "pipeEdge";
+  bottomEdge.style.top = "0";
+  bottomPipe.appendChild(bottomEdge);
+
+  game.appendChild(topPipe);
+  game.appendChild(bottomPipe);
+
+  pipes.push({
+    top: topPipe,
+    bottom: bottomPipe,
+    x: x,
+    passed: false
+  });
+}
+
+/* End */
+function endGame(){
+  if(!gameRunning) return;
+
+  gameRunning = false;
+  clearInterval(gameInterval);
+  clearInterval(pipeInterval);
+
+  if(score > bestScore){
+    bestScore = score;
+    localStorage.setItem("bestScore", bestScore);
+  }
+
+  finalScore.innerText = "Score: " + score;
+  bestScoreText.innerText = "Best: " + bestScore;
+
+  gameOverScreen.style.display = "flex";
+  gameOverVideo.play();
+}
+
+/* Restart */
+function restartGame(){
+  startGame();
+}
+</script>
+
+</body>
+</html>
